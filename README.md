@@ -200,6 +200,36 @@ const face = createMonako({ size: 80 });
 const faces = createMany(5, { seed: 'team', color: '#333' });
 ```
 
+## 3D
+
+`Monako3D` draws the face as a real sphere with the eyes on its surface. The ball turns to follow the pointer and, now and then, spins all the way round: the eyes slide over the limb, pass behind and come back the other side.
+
+```js
+import { Monako3D } from 'monako';
+
+const ball = new Monako3D({
+  container: '#avatar',
+  size: 120,
+  color: '#ffffff',
+  eyeColor: '#111111',
+  eyeStyle: 'smooth',
+});
+
+ball.spin('left');   // 'left' | 'right' | 'up' | 'down'
+```
+
+It takes the same traits as `Monako` (`color`, `eyeColor`, `emotion`, `eyeStyle`, `seed`, `token`); `shape` and `animated` do not apply to a sphere. Extra options:
+
+| Option | Default | |
+|---|---|---|
+| `autoSpin` | `true` | Spin on its own every 5 to 12 seconds (off under `prefers-reduced-motion`) |
+| `spinOnClick` | `true` | Spin when clicked |
+| `lookAngle` | `0.75` | How far, in radians, the ball turns towards the pointer |
+
+Methods: `spin(direction?, duration?)`, `blink()`, `lookAt(x, y)`, `setEmotion()`, `setEyeStyle()`, `setColor()`, `setEyeColor()`, `setSize()`, `setAutoSpin()`, `getElement()`, `destroy()`.
+
+It renders with one WebGL fragment shader per ball and falls back to a flat canvas without WebGL. Browsers cap live WebGL contexts at about 16 per page, so keep it for a handful of faces rather than a long list.
+
 ## React
 
 ```jsx

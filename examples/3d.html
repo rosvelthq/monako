@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monako 3D — sandbox</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0e0e10;
+      color: #e8e8ea;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+    }
+    .stage {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      position: relative;
+    }
+    .stage-inner { display: flex; flex-direction: column; align-items: center; gap: 48px; }
+    .hint { color: #77777d; font-size: 13px; }
+
+    .tiles { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    .tile {
+      width: 86px; height: 104px;
+      background: #1d1d20;
+      border-radius: 14px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      font-size: 13px; color: #e8e8ea;
+    }
+    .avatar { position: relative; }
+    .badge {
+      position: absolute; right: -3px; bottom: -2px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #f08a24; border: 2px solid #1d1d20;
+      display: grid; place-items: center; color: #fff; font-size: 9px;
+    }
+
+    aside {
+      background: #161618;
+      border-left: 1px solid #242428;
+      padding: 24px 20px;
+      display: flex; flex-direction: column; gap: 20px;
+      overflow-y: auto; max-height: 100vh;
+    }
+    h1 { font-size: 16px; font-weight: 600; }
+    h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #77777d; margin-bottom: 8px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, select {
+      font: inherit; font-size: 13px;
+      background: #232327; color: #e8e8ea;
+      border: 1px solid #2f2f34; border-radius: 8px;
+      padding: 7px 11px; cursor: pointer;
+    }
+    button:hover { background: #2c2c31; }
+    button.active { background: #e8e8ea; color: #111; border-color: #e8e8ea; }
+    select { width: 100%; }
+    label.check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .colors { display: flex; gap: 6px; flex-wrap: wrap; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 50%; padding: 0;
+      border: 2px solid #2f2f34;
+    }
+    .swatch.active { border-color: #e8e8ea; }
+    input[type=range] { width: 100%; }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="stage-inner">
+      <div id="hero"></div>
+      <div class="hint">Mueve el cursor · click en la bola para girarla</div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </main>
+
+  <aside>
+    <h1>Monako 3D</h1>
+
+    <section>
+      <h2>Girar</h2>
+      <div class="row">
+        <button data-spin="left">← Izq</button>
+        <button data-spin="right">Der →</button>
+        <button data-spin="up">↑ Arriba</button>
+        <button data-spin="down">↓ Abajo</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="blink">Parpadear</button>
+        <button id="spin-all">Girar todas</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Comportamiento</h2>
+      <label class="check"><input type="checkbox" id="autospin" checked> Giro automático</label>
+    </section>
+
+    <section>
+      <h2>Bola</h2>
+      <div class="colors" id="face-colors"></div>
+    </section>
+
+    <section>
+      <h2>Ojos</h2>
+      <div class="colors" id="eye-colors"></div>
+    </section>
+
+    <section>
+      <h2>Estilo de ojos</h2>
+      <div class="row" id="eye-styles"></div>
+    </section>
+
+    <section>
+      <h2>Emoción</h2>
+      <div class="row" id="emotions"></div>
+    </section>
+
+    <section>
+      <h2>Tamaño</h2>
+      <input type="range" id="size" min="40" max="360" value="240">
+    </section>
+  </aside>
+
+  <script type="module">
+    import { Monako3D, EYE_STYLES, EMOTIONS, FACE_PALETTE } from '../dist/monako.esm.js';
+
+    const hero = new Monako3D({
+      container: '#hero',
+      size: 240,
+      color: '#ffffff',
+      eyeColor: '#111111',
+      eyeStyle: 'smooth',
+    });
+    window.hero = hero;
+
+    // Small avatars, like the "You" tile.
+    const tiles = [
+      { color: '#ffffff', eyeColor: '#111111', eyeStyle: 'smooth', label: 'You', badge: true },
+      { color: '#9b56ff', eyeColor: '#ffffff', eyeStyle: 'pill', label: 'Nao' },
+      { color: '#00bfa7', eyeColor: '#ffffff', eyeStyle: 'pixel', label: 'Kai' },
+      { color: '#ff9000', eyeColor: '#ffffff', eyeStyle: 'smooth', emotion: 'love', label: 'Mo' },
+    ];
+    const small = tiles.map(t => {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      tile.appendChild(avatar);
+      const face = new Monako3D({ container: avatar, size: 56, ...t });
+      if (t.badge) {
+        const b = document.createElement('div');
+        b.className = 'badge';
+        b.textContent = '★';
+        avatar.appendChild(b);
+      }
+      const label = document.createElement('span');
+      label.textContent = t.label;
+      tile.appendChild(label);
+      document.getElementById('tiles').appendChild(tile);
+      return face;
+    });
+
+    document.querySelectorAll('[data-spin]').forEach(btn =>
+      btn.addEventListener('click', () => hero.spin(btn.dataset.spin)));
+    document.getElementById('blink').onclick = () => hero.blink();
+    document.getElementById('spin-all').onclick = () =>
+      [hero, ...small].forEach((f, i) => setTimeout(() => f.spin('right'), i * 90));
+    document.getElementById('autospin').onchange = e =>
+      [hero, ...small].forEach(f => f.setAutoSpin(e.target.checked));
+    document.getElementById('size').oninput = e => hero.setSize(Number(e.target.value));
+
+    const group = (id, values, current, render, apply) => {
+      const root = document.getElementById(id);
+      values.forEach(v => {
+        const b = document.createElement('button');
+        render(b, v);
+        if (v === current) b.classList.add('active');
+        b.onclick = () => {
+          root.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          apply(v);
+        };
+        root.appendChild(b);
+      });
+    };
+    const swatch = (b, c) => { b.className = 'swatch'; b.style.background = c; b.title = c; };
+    const text = (b, v) => { b.textContent = v; };
+
+    group('face-colors', ['#ffffff', '#f4f1de', ...FACE_PALETTE], '#ffffff', swatch, c => hero.setColor(c));
+    group('eye-colors', ['#111111', '#ffffff', '#ffe9a8', '#c8f7ff', '#0086ff'], '#111111', swatch, c => hero.setEyeColor(c));
+    group('eye-styles', EYE_STYLES, 'smooth', text, s => hero.setEyeStyle(s));
+    group('emotions', EMOTIONS, 'neutral', text, e => hero.setEmotion(e));
+  </script>
+</body>
+</html>

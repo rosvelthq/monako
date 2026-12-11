@@ -1,8 +1,10 @@
 import { Monako } from './Monako.js';
 import { emotions } from './emotions.js';
+import { Monako3D } from './Monako3D.js';
 import type { MonakoOptions } from './traits.js';
 
-export { Monako, emotions };
+export { Monako, Monako3D, emotions };
+export type { Monako3DOptions, SpinDirection } from './Monako3D.js';
 export type {
   EmotionName,
   TraitSpec,
