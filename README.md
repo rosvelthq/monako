@@ -225,8 +225,12 @@ It takes the same traits as `Monako` (`color`, `eyeColor`, `emotion`, `eyeStyle`
 | `autoSpin` | `true` | Spin on its own every 5 to 12 seconds (off under `prefers-reduced-motion`) |
 | `spinOnClick` | `true` | Spin when clicked |
 | `lookAngle` | `0.75` | How far, in radians, the ball turns towards the pointer |
+| `restLook` | `{ x: -0.55, y: -0.45 }` | Where it looks while the pointer is still (radians; up and to the left) |
+| `wireframe` | off | Draw a mesh over the ball, like a subdivided sphere in a 3D viewport: `true` for white lines or a `#rrggbb` colour |
+| `wireframeDensity` | `8` | Mesh cells along each edge of the underlying cube |
+| `wireframeOpacity` | `0.55` | Line opacity |
 
-Methods: `spin(direction?, duration?)`, `blink()`, `lookAt(x, y)`, `setEmotion()`, `setEyeStyle()`, `setColor()`, `setEyeColor()`, `setSize()`, `setAutoSpin()`, `getElement()`, `destroy()`.
+Methods: `spin(direction?, duration?)`, `blink()`, `lookAt(x, y)`, `setEmotion()`, `setEyeStyle()`, `setColor()`, `setEyeColor()`, `setSize()`, `setAutoSpin()`, `setWireframe()`, `getElement()`, `destroy()`.
 
 It renders with one WebGL fragment shader per ball and falls back to a flat canvas without WebGL. Browsers cap live WebGL contexts at about 16 per page, so keep it for a handful of faces rather than a long list.
 

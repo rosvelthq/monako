@@ -22,6 +22,21 @@ export interface Monako3DOptions extends MonakoOptions {
   spinOnClick?: boolean;
   /** How far, in radians, the ball turns to follow the pointer. Default 0.75. */
   lookAngle?: number;
+  /**
+   * Draw a mesh over the ball, like a subdivided sphere in a 3D viewport.
+   * `true` for white lines, or a `#rrggbb` line colour. Default off.
+   */
+  wireframe?: boolean | string;
+  /** Mesh cells along each edge of the underlying cube. Default 8. */
+  wireframeDensity?: number;
+  /** Line opacity, 0..1. Default 0.55. */
+  wireframeOpacity?: number;
+  /**
+   * Where the ball looks when nobody is moving the pointer, in radians:
+   * x turns right, y tilts down. Default `{ x: -0.55, y: -0.45 }`, up and to
+   * the left.
+   */
+  restLook?: { x: number; y: number };
 }
 
 type Vec3 = [number, number, number];
@@ -112,6 +127,21 @@ uniform vec3 u_eyeT[2];
 uniform vec3 u_eyeB[2];
 uniform vec2 u_eyeH[2];
 
+uniform vec3 u_wireColor;
+uniform float u_wireAlpha;  // 0 = no mesh
+uniform float u_wireDiv;
+
+// Cube-sphere coordinates: which face of the cube a point projects to, and
+// where on that face, evened out with atan so the quads stay close in size.
+vec2 cubeFaceUV(vec3 p) {
+  vec3 a = abs(p);
+  vec2 uv;
+  if (a.x >= a.y && a.x >= a.z) uv = p.yz / a.x;
+  else if (a.y >= a.z) uv = p.xz / a.y;
+  else uv = p.xy / a.z;
+  return atan(uv) * 1.27323954; // 4 / pi: maps -45..45 degrees to -1..1
+}
+
 float sdEllipse(vec2 p, vec2 r) {
   return (length(p / r) - 1.0) * min(r.x, r.y);
 }
@@ -146,6 +176,20 @@ void main() {
   // Flat colour, no lighting: the eyes wrapping round the surface are
   // what make it read as a ball.
   vec3 color = u_baseColor;
+  float wire = 0.0;
+  if (u_wireAlpha > 0.0) {
+    vec2 uv = cubeFaceUV(p);
+    vec2 g = uv * u_wireDiv * 0.5;
+    // Line width from the pixel's footprint on the surface, worked out rather
+    // than taken from fwidth(): across a cube seam the face coordinates jump,
+    // and fwidth there would dash the seam lines.
+    float px = u_pixel / u_radius / max(z, 0.4);
+    vec2 w = px * u_wireDiv * 0.5 * 1.27 * (1.0 + 0.35 * uv * uv);
+    vec2 dist = abs(fract(g + 0.5) - 0.5) / w;
+    float line = 1.0 - clamp(min(dist.x, dist.y) - 0.35, 0.0, 1.0);
+    // Lines crowd together at the limb; let them fade out there.
+    wire = line * u_wireAlpha * smoothstep(0.02, 0.4, z);
+  }
 
   if (u_eyeStyle != 3) {
     float d = min(
@@ -161,6 +205,8 @@ void main() {
     float eye = 1.0 - smoothstep(-aa, aa, d);
     color = mix(color, u_eyeColor, eye);
   }
+
+  color = mix(color, u_wireColor, wire);
 
   gl_FragColor = vec4(color * alpha, alpha);
 }
@@ -180,6 +226,10 @@ export class Monako3D {
     autoSpin: boolean;
     spinOnClick: boolean;
     lookAngle: number;
+    wireframe: string | null;
+    wireframeDensity: number;
+    wireframeOpacity: number;
+    restLook: { x: number; y: number };
   };
 
   private canvas: HTMLCanvasElement;
@@ -217,8 +267,18 @@ export class Monako3D {
       autoSpin: options.autoSpin ?? true,
       spinOnClick: options.spinOnClick ?? true,
       lookAngle: options.lookAngle ?? 0.75,
+      wireframe: options.wireframe === true
+        ? '#ffffff'
+        : typeof options.wireframe === 'string' ? options.wireframe : null,
+      wireframeDensity: options.wireframeDensity ?? 8,
+      wireframeOpacity: options.wireframeOpacity ?? 0.55,
+      restLook: options.restLook ?? { x: -0.55, y: -0.45 },
     };
     this.emotion = emotions[this.options.emotion] ?? emotions.neutral;
+    // Start already resting, rather than swinging there from dead ahead.
+    const rest = this.options.restLook;
+    this.look.x = this.wanderTarget.x = this.lookTarget.x = rest.x;
+    this.look.y = this.wanderTarget.y = this.lookTarget.y = rest.y;
     this.random = this.createRandom(traits.seed ?? options.seed ?? null);
 
     this.canvas = document.createElement('canvas');
@@ -321,6 +381,9 @@ export class Monako3D {
       baseColor: u('u_baseColor'),
       eyeColor: u('u_eyeColor'),
       eyeStyle: u('u_eyeStyle'),
+      wireColor: u('u_wireColor'),
+      wireAlpha: u('u_wireAlpha'),
+      wireDiv: u('u_wireDiv'),
       eyeC: u('u_eyeC'),
       eyeT: u('u_eyeT'),
       eyeB: u('u_eyeB'),
@@ -394,8 +457,10 @@ export class Monako3D {
   private scheduleWander(): void {
     this.later(() => {
       const a = this.options.lookAngle;
-      this.wanderTarget.x = (this.random() - 0.5) * a * 1.2;
-      this.wanderTarget.y = (this.random() - 0.5) * a * 0.7;
+      // Mostly hold the resting gaze, with small glances around it.
+      const rest = this.options.restLook;
+      this.wanderTarget.x = rest.x + (this.random() - 0.5) * a * 0.35;
+      this.wanderTarget.y = rest.y + (this.random() - 0.5) * a * 0.25;
       this.scheduleWander();
     }, 1400 + this.random() * 2600);
   }
@@ -497,7 +562,7 @@ export class Monako3D {
 
       let hx = (g.rx * 0.8) / 0.48;
       let hy = (g.ry * 0.8) / 0.48;
-      if (style === 'pill') { hx *= 0.55; hy *= 0.62; }
+      if (style === 'pill') { hx *= 0.68; hy *= 0.78; }
       if (style === 'pixel') { hx *= 0.7; hy *= 0.8; }
       hy *= Math.max(0.06, 1 - blink);
       return { center, tangent, bitangent, halfSize: [hx * 0.92, hy * 0.92] };
@@ -523,6 +588,10 @@ export class Monako3D {
       gl.uniform3fv(u.eyeT!, [...eyes[0].tangent, ...eyes[1].tangent]);
       gl.uniform3fv(u.eyeB!, [...eyes[0].bitangent, ...eyes[1].bitangent]);
       gl.uniform2fv(u.eyeH!, [...eyes[0].halfSize, ...eyes[1].halfSize]);
+      const wire = this.options.wireframe;
+      gl.uniform3fv(u.wireColor!, hexToRgb(wire ?? '#ffffff'));
+      gl.uniform1f(u.wireAlpha!, wire ? Math.max(0, Math.min(1, this.options.wireframeOpacity)) : 0);
+      gl.uniform1f(u.wireDiv!, Math.max(2, Math.round(this.options.wireframeDensity / 2) * 2));
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -627,6 +696,12 @@ export class Monako3D {
 
   setEyeColor(color: string): void {
     this.options.eyeColor = color;
+    this.redraw();
+  }
+
+  /** Show the mesh (`true` = white, or a `#rrggbb` colour), or hide it. */
+  setWireframe(wireframe: boolean | string): void {
+    this.options.wireframe = wireframe === true ? '#ffffff' : wireframe || null;
     this.redraw();
   }
 

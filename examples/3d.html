@@ -97,6 +97,7 @@
     <section>
       <h2>Comportamiento</h2>
       <label class="check"><input type="checkbox" id="autospin" checked> Giro automático</label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="wire" checked> Malla</label>
     </section>
 
     <section>
@@ -131,15 +132,16 @@
     const hero = new Monako3D({
       container: '#hero',
       size: 240,
-      color: '#ffffff',
-      eyeColor: '#111111',
-      eyeStyle: 'smooth',
+      color: '#111111',
+      eyeColor: '#ffffff',
+      eyeStyle: 'pill',
+      wireframe: true,
     });
     window.hero = hero;
 
     // Small avatars, like the "You" tile.
     const tiles = [
-      { color: '#ffffff', eyeColor: '#111111', eyeStyle: 'smooth', label: 'You', badge: true },
+      { color: '#ffffff', eyeColor: '#111111', eyeStyle: 'pill', label: 'You', badge: true },
       { color: '#9b56ff', eyeColor: '#ffffff', eyeStyle: 'pill', label: 'Nao' },
       { color: '#00bfa7', eyeColor: '#ffffff', eyeStyle: 'pixel', label: 'Kai' },
       { color: '#ff9000', eyeColor: '#ffffff', eyeStyle: 'smooth', emotion: 'love', label: 'Mo' },
@@ -171,6 +173,7 @@
       [hero, ...small].forEach((f, i) => setTimeout(() => f.spin('right'), i * 90));
     document.getElementById('autospin').onchange = e =>
       [hero, ...small].forEach(f => f.setAutoSpin(e.target.checked));
+    document.getElementById('wire').onchange = e => hero.setWireframe(e.target.checked);
     document.getElementById('size').oninput = e => hero.setSize(Number(e.target.value));
 
     const group = (id, values, current, render, apply) => {
@@ -192,7 +195,7 @@
 
     group('face-colors', ['#ffffff', '#f4f1de', ...FACE_PALETTE], '#ffffff', swatch, c => hero.setColor(c));
     group('eye-colors', ['#111111', '#ffffff', '#ffe9a8', '#c8f7ff', '#0086ff'], '#111111', swatch, c => hero.setEyeColor(c));
-    group('eye-styles', EYE_STYLES, 'smooth', text, s => hero.setEyeStyle(s));
+    group('eye-styles', EYE_STYLES, 'pill', text, s => hero.setEyeStyle(s));
     group('emotions', EMOTIONS, 'neutral', text, e => hero.setEmotion(e));
   </script>
 </body>
